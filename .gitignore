@@ -1,0 +1,13 @@
+*.iml
+.idea/
+.kotlin/
+.DS_Store
+/build
+**/build/
+**/generated/
+captures/
+.externalNativeBuild
+.cxx
+local.properties
+*.keystore
+!gradle-wrapper.jar
