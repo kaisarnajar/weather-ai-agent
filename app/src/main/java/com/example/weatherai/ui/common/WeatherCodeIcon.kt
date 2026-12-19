@@ -3,7 +3,6 @@ package com.example.weatherai.ui.common
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudQueue
-import androidx.compose.material.icons.outlined.Foggy
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.Thunderstorm
 import androidx.compose.material.icons.outlined.WbCloudy
