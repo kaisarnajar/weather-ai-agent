@@ -189,7 +189,7 @@ fun WeatherRoot() {
             composable<Route.Today> { TodayRoute(sharedVm) }
             composable<Route.Week> { WeekRoute(sharedVm) }
             composable<Route.Extended> { ExtendedRoute(sharedVm) }
-            composable<Route.Chat> { ChatRoute(sharedVm, chatVm) }
+            composable<Route.Chat> { ChatRoute(sharedVm, chatVm, onOpenSettings = { navController.navigate(Route.Settings) }) }
             composable<Route.Settings> { SettingsRoute(onBack = { navController.popBackStack() }) }
         }
     }

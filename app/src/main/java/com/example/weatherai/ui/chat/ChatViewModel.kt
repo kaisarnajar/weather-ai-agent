@@ -7,7 +7,6 @@ import com.example.weatherai.data.model.ChatRole
 import com.example.weatherai.data.model.Forecast
 import com.example.weatherai.data.repository.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.example.weatherai.ai.ChatException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,8 +52,8 @@ class ChatViewModel @Inject constructor(
             _error.value = null
 
             val userMsg = ChatMessage(role = ChatRole.User, body = text)
-            val historyForApi = _messages.value + userMsg
-            _messages.value = historyForApi + ChatMessage(role = ChatRole.Model, body = "", isStreaming = true)
+            val historyForApi = successfulExchanges(_messages.value) + userMsg
+            _messages.value = _messages.value + userMsg + ChatMessage(role = ChatRole.Model, body = "", isStreaming = true)
             if (bodyOverride == null) {
                 _input.value = ""
             }
@@ -68,10 +67,8 @@ class ChatViewModel @Inject constructor(
                             updateLastModel(accumulator.toString(), streaming = true)
                         },
                         onFailure = { e ->
+                            // Shown in the reply bubble (with Retry), so no snackbar as well.
                             val message = e.message ?: "Chat failed"
-                            if ((e as? ChatException)?.kind != ChatException.Kind.MissingApiKey) {
-                                _error.value = message
-                            }
                             updateLastModel(
                                 accumulator.toString().ifBlank { message },
                                 streaming = false,
@@ -87,6 +84,17 @@ class ChatViewModel @Inject constructor(
                 _busy.value = false
             }
         }
+    }
+
+    /** Removes the last failed exchange and sends that question again. */
+    fun retry(forecast: Forecast?) {
+        if (_busy.value) return
+        val list = _messages.value
+        val failedIndex = list.indexOfLast { it.isError }
+        if (failedIndex < 1) return
+        val question = list[failedIndex - 1].takeIf { it.role == ChatRole.User } ?: return
+        _messages.value = list.filterIndexed { i, _ -> i != failedIndex && i != failedIndex - 1 }
+        send(forecast, question.body)
     }
 
     fun consumeError() {
@@ -106,4 +114,17 @@ class ChatViewModel @Inject constructor(
             _messages.value = list
         }
     }
+}
+
+/** The conversation without failed replies or the questions they belonged to, so errors are never sent to the model. */
+internal fun successfulExchanges(messages: List<ChatMessage>): List<ChatMessage> {
+    val result = mutableListOf<ChatMessage>()
+    for (message in messages) {
+        if (message.isError || message.isStreaming) {
+            if (result.lastOrNull()?.role == ChatRole.User) result.removeAt(result.lastIndex)
+        } else {
+            result += message
+        }
+    }
+    return result
 }
