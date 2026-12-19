@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark window background while the app starts, matching the dark Compose theme. -->
+    <style name="Theme.WeatherAi" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF111418</item>
+    </style>
+</resources>

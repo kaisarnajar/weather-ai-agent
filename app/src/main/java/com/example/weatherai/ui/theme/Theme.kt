@@ -1,40 +1,34 @@
 package com.example.weatherai.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
-private val DarkColors =
-    darkColorScheme(
-        primary = SeedBlue,
-        secondary = SeedBlue,
-        tertiary = SeedBlue,
+private val AppShapes =
+    Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(16.dp),
+        large = RoundedCornerShape(24.dp),
+        extraLarge = RoundedCornerShape(32.dp),
     )
 
-private val LightColors =
-    lightColorScheme(
-        primary = SeedBlue,
-        secondary = SeedBlue,
-        tertiary = SeedBlue,
-    )
-
+/**
+ * App theme. Uses a fixed sky-blue palette rather than wallpaper-based dynamic colour so the weather
+ * visuals look the same on every device.
+ */
 @Composable
-fun WeatherAiTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val context = LocalContext.current
-    val scheme =
-        when {
-            dynamic && dark -> dynamicDarkColorScheme(context)
-            dynamic && !dark -> dynamicLightColorScheme(context)
-            dark -> DarkColors
-            else -> LightColors
-        }
-    MaterialTheme(colorScheme = scheme, typography = Typography, content = content)
+fun WeatherAiTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
+    MaterialTheme(
+        colorScheme = if (darkTheme) DarkColors else LightColors,
+        typography = Typography,
+        shapes = AppShapes,
+        content = content,
+    )
 }
