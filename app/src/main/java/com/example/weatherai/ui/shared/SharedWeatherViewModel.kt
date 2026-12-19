@@ -9,9 +9,14 @@ import com.example.weatherai.data.repository.ForecastLoadResult
 import com.example.weatherai.data.repository.LocationRepository
 import com.example.weatherai.data.repository.WeatherRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -40,7 +45,11 @@ class SharedWeatherViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _searching = MutableStateFlow(false)
+    val searching: StateFlow<Boolean> = _searching.asStateFlow()
+
     init {
+        observeSearchQuery()
         viewModelScope.launch {
             userPlacePreferences.savedPlaceFlow.collect { saved ->
                 if (saved == null) return@collect
@@ -60,20 +69,40 @@ class SharedWeatherViewModel @Inject constructor(
         _searchQuery.value = q
     }
 
+    /** Runs the search right away (keyboard Search action). */
     fun search() {
-        val q = _searchQuery.value.trim()
+        viewModelScope.launch { runSearch(_searchQuery.value) }
+    }
+
+    /** Searches automatically a moment after the user stops typing. */
+    @OptIn(FlowPreview::class)
+    private fun observeSearchQuery() {
+        viewModelScope.launch {
+            _searchQuery
+                .debounce(350)
+                .distinctUntilChanged()
+                .collectLatest { runSearch(it) }
+        }
+    }
+
+    private suspend fun runSearch(query: String) {
+        val q = query.trim()
         if (q.length < 2) {
             _searchResults.value = emptyList()
             return
         }
-        viewModelScope.launch {
+        _searching.value = true
+        try {
             weatherRepository.searchPlaces(q).fold(
                 onSuccess = { _searchResults.value = it },
                 onFailure = {
-                    _error.value = it.message ?: "Search failed"
+                    if (it is CancellationException) throw it
+                    _error.value = "Search failed. Check your connection."
                     _searchResults.value = emptyList()
                 },
             )
+        } finally {
+            _searching.value = false
         }
     }
 
