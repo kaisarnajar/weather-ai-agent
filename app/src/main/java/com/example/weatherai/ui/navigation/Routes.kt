@@ -1,8 +1,17 @@
 package com.example.weatherai.ui.navigation
 
-object Routes {
-    const val Today = "today"
-    const val Week = "week"
-    const val Extended = "extended"
-    const val Chat = "chat"
+import kotlinx.serialization.Serializable
+
+/** Type-safe navigation destinations. */
+@Serializable
+sealed interface Route {
+    @Serializable data object Today : Route
+
+    @Serializable data object Week : Route
+
+    @Serializable data object Extended : Route
+
+    @Serializable data object Chat : Route
+
+    @Serializable data object Settings : Route
 }

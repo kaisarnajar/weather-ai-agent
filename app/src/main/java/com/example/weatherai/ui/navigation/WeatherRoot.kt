@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -51,13 +54,14 @@ import androidx.navigation.compose.rememberNavController
 import com.example.weatherai.ui.chat.ChatRoute
 import com.example.weatherai.ui.chat.ChatViewModel
 import com.example.weatherai.ui.extended.ExtendedRoute
+import com.example.weatherai.ui.settings.SettingsRoute
 import com.example.weatherai.ui.shared.SharedWeatherViewModel
 import com.example.weatherai.ui.today.TodayRoute
 import com.example.weatherai.ui.week.WeekRoute
 import kotlinx.coroutines.launch
 
 private data class BottomDestination(
-    val route: String,
+    val route: Route,
     val label: String,
     val icon: ImageVector,
 )
@@ -108,16 +112,18 @@ fun WeatherRoot() {
 
     val destinations =
         listOf(
-            BottomDestination(Routes.Today, "Today", Icons.Outlined.WbSunny),
-            BottomDestination(Routes.Week, "7 days", Icons.Outlined.CalendarMonth),
-            BottomDestination(Routes.Extended, "16 days", Icons.Outlined.DateRange),
-            BottomDestination(Routes.Chat, "Chat", Icons.Outlined.Chat),
+            BottomDestination(Route.Today, "Today", Icons.Outlined.WbSunny),
+            BottomDestination(Route.Week, "7 days", Icons.Outlined.CalendarMonth),
+            BottomDestination(Route.Extended, "16 days", Icons.Outlined.DateRange),
+            BottomDestination(Route.Chat, "Chat", Icons.Outlined.Chat),
         )
+
+    val onTab = currentDestination == null || destinations.any { currentDestination.hasRoute(it.route::class) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            Column {
+            if (onTab) Column {
                 TopAppBar(
                     title = { Text(place?.name ?: "Weather AI") },
                     actions = {
@@ -132,6 +138,9 @@ fun WeatherRoot() {
                             },
                         ) {
                             Icon(Icons.Outlined.MyLocation, contentDescription = "Use device location")
+                        }
+                        IconButton(onClick = { navController.navigate(Route.Settings) }) {
+                            Icon(Icons.Outlined.Settings, contentDescription = "Settings")
                         }
                     },
                 )
@@ -181,10 +190,10 @@ fun WeatherRoot() {
             }
         },
         bottomBar = {
-            NavigationBar {
+            if (onTab) NavigationBar {
                 destinations.forEach { dest ->
                     val selected =
-                        currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                        currentDestination?.hierarchy?.any { it.hasRoute(dest.route::class) } == true
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
@@ -205,13 +214,14 @@ fun WeatherRoot() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.Today,
-            modifier = Modifier.padding(innerPadding),
+            startDestination = Route.Today,
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            composable(Routes.Today) { TodayRoute(sharedVm) }
-            composable(Routes.Week) { WeekRoute(sharedVm) }
-            composable(Routes.Extended) { ExtendedRoute(sharedVm) }
-            composable(Routes.Chat) { ChatRoute(sharedVm, chatVm) }
+            composable<Route.Today> { TodayRoute(sharedVm) }
+            composable<Route.Week> { WeekRoute(sharedVm) }
+            composable<Route.Extended> { ExtendedRoute(sharedVm) }
+            composable<Route.Chat> { ChatRoute(sharedVm, chatVm) }
+            composable<Route.Settings> { SettingsRoute(onBack = { navController.popBackStack() }) }
         }
     }
 }
