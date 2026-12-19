@@ -7,9 +7,13 @@ import com.example.weatherai.data.model.ChatRole
 import com.example.weatherai.data.model.Forecast
 import com.example.weatherai.data.repository.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.example.weatherai.ai.ChatException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -29,6 +33,12 @@ class ChatViewModel @Inject constructor(
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    /** True when no API key is available, so the chat screen can point to Settings. */
+    val needsApiKey: StateFlow<Boolean> =
+        chatRepository.hasApiKey
+            .map { !it }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun onInputChange(value: String) {
         _input.value = value
@@ -58,15 +68,21 @@ class ChatViewModel @Inject constructor(
                             updateLastModel(accumulator.toString(), streaming = true)
                         },
                         onFailure = { e ->
-                            _error.value = e.message ?: "Chat failed"
+                            val message = e.message ?: "Chat failed"
+                            if ((e as? ChatException)?.kind != ChatException.Kind.MissingApiKey) {
+                                _error.value = message
+                            }
                             updateLastModel(
-                                accumulator.toString().ifBlank { "Sorry, something went wrong." },
+                                accumulator.toString().ifBlank { message },
                                 streaming = false,
+                                failed = true,
                             )
                         },
                     )
                 }
-                updateLastModel(accumulator.toString(), streaming = false)
+                if (_messages.value.lastOrNull()?.isError != true) {
+                    updateLastModel(accumulator.toString(), streaming = false)
+                }
             } finally {
                 _busy.value = false
             }
@@ -81,12 +97,12 @@ class ChatViewModel @Inject constructor(
         _messages.value = emptyList()
     }
 
-    private fun updateLastModel(body: String, streaming: Boolean) {
+    private fun updateLastModel(body: String, streaming: Boolean, failed: Boolean = false) {
         val list = _messages.value.toMutableList()
         val idx = list.indexOfLast { it.role == ChatRole.Model }
         if (idx >= 0) {
             val old = list[idx]
-            list[idx] = old.copy(body = body, isStreaming = streaming)
+            list[idx] = old.copy(body = body, isStreaming = streaming, isError = failed)
             _messages.value = list
         }
     }

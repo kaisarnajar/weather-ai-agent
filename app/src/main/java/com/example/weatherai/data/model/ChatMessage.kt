@@ -12,4 +12,6 @@ data class ChatMessage(
     val role: ChatRole,
     val body: String,
     val isStreaming: Boolean = false,
+    /** The reply failed; [body] holds the error to show instead. */
+    val isError: Boolean = false,
 )

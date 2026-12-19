@@ -9,6 +9,7 @@ import com.example.weatherai.data.model.Forecast
 import com.example.weatherai.data.prefs.AiSettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -19,7 +20,11 @@ import javax.inject.Singleton
 class ChatRepository @Inject constructor(
     private val json: Json,
     private val chatProvider: ChatProvider,
+    private val aiSettings: AiSettingsRepository,
 ) {
+    /** True when a key is saved in Settings or provided through local.properties. */
+    val hasApiKey: Flow<Boolean> = aiSettings.settings.map { resolveApiKey(it.apiKey).isNotEmpty() }
+
     fun streamReply(
         historyIncludingLatestUser: List<ChatMessage>,
         forecast: Forecast?,
@@ -28,16 +33,20 @@ class ChatRepository @Inject constructor(
         if (lastUser?.role != ChatRole.User) {
             return flow { emit(Result.failure(IllegalStateException("Last message must be from the user"))) }
         }
-        val request = ChatRequest(
-            apiKey = BuildConfig.GEMINI_API_KEY.trim(),
-            model = AiSettingsRepository.DEFAULT_MODEL,
-            systemPrompt = buildSystemPrompt(forecast),
-            messages = historyIncludingLatestUser,
-        )
-        return chatProvider.streamReply(request)
-            .map { Result.success(it) }
-            .catch { emit(Result.failure(it)) }
+        return flow {
+            val settings = aiSettings.current()
+            val request = ChatRequest(
+                apiKey = resolveApiKey(settings.apiKey),
+                model = settings.model,
+                systemPrompt = buildSystemPrompt(forecast),
+                messages = historyIncludingLatestUser,
+            )
+            emitAll(chatProvider.streamReply(request).map { Result.success(it) })
+        }.catch { emit(Result.failure(it)) }
     }
+
+    /** The key saved in the app wins; the build-time key from local.properties is a fallback for development. */
+    private fun resolveApiKey(saved: String?): String = saved?.trim().orEmpty().ifEmpty { BuildConfig.GEMINI_API_KEY.trim() }
 
     private fun buildSystemPrompt(forecast: Forecast?): String {
         if (forecast == null) {
