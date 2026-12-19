@@ -142,7 +142,16 @@ class SharedWeatherViewModel @Inject constructor(
 
     suspend fun loadFromDeviceLocation(): Boolean {
         if (!locationRepository.hasLocationPermission()) return false
-        val p = locationRepository.getCurrentPlaceLabelApprox() ?: return false
+        _loading.value = true
+        val p = try {
+            locationRepository.getCurrentPlace()
+        } finally {
+            _loading.value = false
+        }
+        if (p == null) {
+            _error.value = "Couldn't find your location. Make sure location is on, or search for a city."
+            return false
+        }
         userPlacePreferences.savePlace(p)
         _place.value = p
         refreshForecast()
