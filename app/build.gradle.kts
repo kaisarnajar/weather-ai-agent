@@ -66,7 +66,6 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)
-    implementation("androidx.compose.material:material") // pull refresh
 
     implementation(libs.androidx.navigation.compose)
     implementation(libs.hilt.android)
