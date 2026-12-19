@@ -51,3 +51,13 @@ Each step below is **one small commit** so it can be reviewed on its own.
 ## Verification
 - `./gradlew assembleDebug testDebugUnitTest` if the Android SDK is available in
   the build environment; otherwise verified in Android Studio by the owner.
+
+## As built
+The commits follow this plan, with these differences:
+- An extra early commit, `fix: remove import of nonexistent Foggy icon`, fixes a
+  compile error that was already in the original code.
+- Search stays an inline field with live suggestions instead of a sheet. The
+  location button got its own commit, `data: better device location`, which
+  asks for a fresh fix when there is no last known location.
+- Verified with `./gradlew assembleDebug testDebugUnitTest` and on an API 37
+  emulator. Device location and a real Gemini key still need a check on a phone.
