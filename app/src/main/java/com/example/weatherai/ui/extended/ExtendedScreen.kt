@@ -30,7 +30,7 @@ fun ExtendedRoute(sharedVm: SharedWeatherViewModel) {
                     title = "Extended outlook",
                     subtitle = "${current.daily.size} days · accuracy drops after the first week",
                 )
-            !loading -> EmptyForecastHint()
+            !loading -> EmptyForecastHint(onRetry = { sharedVm.refreshForecast() })
             else -> Box(modifier = Modifier.fillMaxWidth().height(120.dp))
         }
     }

@@ -75,7 +75,7 @@ fun TodayRoute(sharedVm: SharedWeatherViewModel) {
         when {
             place == null -> EmptyLocationHint()
             current != null -> TodayContent(current)
-            !loading -> EmptyForecastHint()
+            !loading -> EmptyForecastHint(onRetry = { sharedVm.refreshForecast() })
             else -> Box(modifier = Modifier.fillMaxWidth().height(120.dp))
         }
     }

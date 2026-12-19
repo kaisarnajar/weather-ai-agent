@@ -25,7 +25,7 @@ fun WeekRoute(sharedVm: SharedWeatherViewModel) {
         when {
             place == null -> EmptyLocationHint()
             current != null -> DailyForecastList(days = current.daily.take(7), title = "Next 7 days")
-            !loading -> EmptyForecastHint()
+            !loading -> EmptyForecastHint(onRetry = { sharedVm.refreshForecast() })
             else -> Box(modifier = Modifier.fillMaxWidth().height(120.dp))
         }
     }
