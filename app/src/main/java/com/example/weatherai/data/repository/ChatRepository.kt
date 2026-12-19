@@ -1,17 +1,16 @@
 package com.example.weatherai.data.repository
 
 import com.example.weatherai.BuildConfig
+import com.example.weatherai.ai.ChatProvider
+import com.example.weatherai.ai.ChatRequest
 import com.example.weatherai.data.model.ChatMessage
 import com.example.weatherai.data.model.ChatRole
 import com.example.weatherai.data.model.Forecast
-import com.google.ai.client.generativeai.GenerativeModel
-import com.google.ai.client.generativeai.type.Content
-import com.google.ai.client.generativeai.type.content
-import kotlinx.coroutines.channels.awaitClose
+import com.example.weatherai.data.prefs.AiSettingsRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.launch
-import kotlinx.serialization.encodeToString
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,52 +18,25 @@ import javax.inject.Singleton
 @Singleton
 class ChatRepository @Inject constructor(
     private val json: Json,
+    private val chatProvider: ChatProvider,
 ) {
     fun streamReply(
         historyIncludingLatestUser: List<ChatMessage>,
         forecast: Forecast?,
-    ): Flow<Result<String>> = callbackFlow {
-        val apiKey = BuildConfig.GEMINI_API_KEY.trim()
-        if (apiKey.isEmpty()) {
-            trySend(Result.failure(IllegalStateException("Add GEMINI_API_KEY to local.properties")))
-            close()
-            return@callbackFlow
+    ): Flow<Result<String>> {
+        val lastUser = historyIncludingLatestUser.lastOrNull()
+        if (lastUser?.role != ChatRole.User) {
+            return flow { emit(Result.failure(IllegalStateException("Last message must be from the user"))) }
         }
-
-        val systemPrompt = buildSystemPrompt(forecast)
-        val model = GenerativeModel(
-            modelName = "gemini-1.5-flash",
-            apiKey = apiKey,
-            systemInstruction = content { text(systemPrompt) },
+        val request = ChatRequest(
+            apiKey = BuildConfig.GEMINI_API_KEY.trim(),
+            model = AiSettingsRepository.DEFAULT_MODEL,
+            systemPrompt = buildSystemPrompt(forecast),
+            messages = historyIncludingLatestUser,
         )
-
-        if (historyIncludingLatestUser.isEmpty()) {
-            trySend(Result.failure(IllegalStateException("No message")))
-            close()
-            return@callbackFlow
-        }
-
-        val prior = historyIncludingLatestUser.dropLast(1).map { it.toGeminiContent() }
-        val lastUser = historyIncludingLatestUser.last()
-        if (lastUser.role != ChatRole.User) {
-            trySend(Result.failure(IllegalStateException("Last message must be user")))
-            close()
-            return@callbackFlow
-        }
-
-        val chat = model.startChat(history = prior)
-        val job = launch {
-            try {
-                chat.sendMessageStream(lastUser.body).collect { chunk ->
-                    chunk.text?.let { trySend(Result.success(it)) }
-                }
-                close()
-            } catch (e: Exception) {
-                trySend(Result.failure(e))
-                close()
-            }
-        }
-        awaitClose { job.cancel() }
+        return chatProvider.streamReply(request)
+            .map { Result.success(it) }
+            .catch { emit(Result.failure(it)) }
     }
 
     private fun buildSystemPrompt(forecast: Forecast?): String {
@@ -72,7 +44,7 @@ class ChatRepository @Inject constructor(
             return "You are a helpful weather assistant. No live forecast data is loaded; ask the user to pick a location in the app."
         }
         val snapshot = ForecastSnapshot.from(forecast)
-        val encoded = json.encodeToString(snapshot)
+        val encoded = json.encodeToString(ForecastSnapshot.serializer(), snapshot)
         return buildString {
             append("You are Weather AI. Answer using the JSON forecast snapshot below when relevant. ")
             append("Be concise and practical (clothing, umbrella, outdoor plans). ")
@@ -80,14 +52,6 @@ class ChatRepository @Inject constructor(
             append("FORECAST_JSON:\n")
             append(encoded)
         }
-    }
-}
-
-private fun ChatMessage.toGeminiContent(): Content {
-    val messageText = body
-    return when (role) {
-        ChatRole.User -> content(role = "user") { text(messageText) }
-        ChatRole.Model -> content(role = "model") { text(messageText) }
     }
 }
 

@@ -83,7 +83,6 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.play.services.location)
-    implementation(libs.generative.ai)
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)

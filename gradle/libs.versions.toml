@@ -14,7 +14,6 @@ okhttp = "5.5.1"
 kotlinxSerialization = "1.13.0"
 room = "2.8.5"
 playServicesLocation = "21.4.0"
-generativeAi = "0.9.0"
 datastore = "1.3.0"
 coroutines = "1.11.0"
 
@@ -50,8 +49,6 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
-
-generative-ai = { group = "com.google.ai.client.generativeai", name = "generativeai", version.ref = "generativeAi" }
 
 datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 
